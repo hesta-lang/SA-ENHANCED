@@ -1,0 +1,25 @@
+name: Inspect death animations archive
+
+on:
+  push:
+    paths:
+      - ".github/workflows/inspect-death-archive.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download archive
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/hesta-lang/SA-ENHANCED/main/death-animations-ragdoll-style_1762368347_123178.rar" -o death-animations.rar
+          sha256sum death-animations.rar
+          file death-animations.rar
+      - name: List archive contents
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          7z l -slt death-animations.rar
