@@ -139,8 +139,21 @@ namespace DeathAnimationRuntime
             return false;
         }
 
-        logger->Info("Loading death animation package from: %s", path.c_str());
-        CAnimManager::LoadAnimFile(path.c_str());
+        // Do not use LoadAnimFile(const char*) here. On this Android build that
+        // wrapper opens the filename internally and the game parser can reach
+        // RwStreamRead with a null stream when RenderWare cannot open the path.
+        // Open the RenderWare stream explicitly and validate it before parsing.
+        RwStream* stream = RwStreamOpen(rwSTREAMFILENAME, rwSTREAMREAD, path.c_str());
+        if(!stream)
+        {
+            logger->Error("RenderWare could not open Death Anims.ifp: %s (errno=%d). Runtime remains disabled.",
+                          path.c_str(), errno);
+            return false;
+        }
+
+        logger->Info("RenderWare stream opened for Death Anims.ifp: %s", path.c_str());
+        CAnimManager::LoadAnimFile(stream, true, nullptr);
+        RwStreamClose(stream, nullptr);
 
         g_deathBlock = CAnimManager::GetAnimationBlock("Death Anims");
         if(!g_deathBlock || !g_deathBlock->bLoaded || g_deathBlock->animationCount != 183)
