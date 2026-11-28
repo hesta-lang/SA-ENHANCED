@@ -12,6 +12,8 @@
 #include <dlfcn.h>
 #include <cstdlib>
 #include <ctime>
+#include <cstdio>
+#include <cerrno>
 #include <string>
 #include <vector>
 
@@ -88,22 +90,56 @@ namespace DeathAnimationRuntime
         return !output.empty();
     }
 
+    static bool IsReadableNonEmptyFile(const std::string& path)
+    {
+        FILE* file = fopen(path.c_str(), "rb");
+        if(!file) return false;
+
+        const bool readable = fseek(file, 0, SEEK_END) == 0 && ftell(file) > 0;
+        fclose(file);
+        return readable;
+    }
+
     static bool LoadAnimationPackage()
     {
-        Dl_info info{};
-        if(dladdr(reinterpret_cast<void*>(&LoadAnimationPackage), &info) == 0 || !info.dli_fname)
+        // AML copies loaded .so files into its private data directory. Therefore
+        // dladdr() points at the temporary copy, not the user's /mods directory.
+        // Resolve the IFP from AML's public game-data paths instead.
+        std::vector<std::string> candidates;
+
+        if(aml)
         {
-            logger->Error("Could not locate the AML mod directory.");
+            const char* root = aml->GetAndroidDataRootPath();
+            if(root && root[0])
+                candidates.push_back(std::string(root) + "/mods/Death Anims.ifp");
+
+            const char* internalMods = aml->GetInternalModsPath();
+            if(internalMods && internalMods[0])
+                candidates.push_back(std::string(internalMods) + "/Death Anims.ifp");
+
+            const char* dataPath = aml->GetAndroidDataPath();
+            if(dataPath && dataPath[0])
+                candidates.push_back(std::string(dataPath) + "/Death Anims.ifp");
+        }
+
+        std::string path;
+        for(const std::string& candidate : candidates)
+        {
+            if(IsReadableNonEmptyFile(candidate))
+            {
+                path = candidate;
+                break;
+            }
+            logger->Info("IFP candidate is not readable: %s", candidate.c_str());
+        }
+
+        if(path.empty())
+        {
+            logger->Error("Death Anims.ifp was not found in AML /mods, internal mods, or Android data files. Runtime remains disabled.");
             return false;
         }
 
-        std::string path(info.dli_fname);
-        const size_t slash = path.find_last_of('/');
-        if(slash == std::string::npos) return false;
-        path.resize(slash + 1);
-        path += "Death Anims.ifp";
-
-        logger->Info("Loading death animation package: %s", path.c_str());
+        logger->Info("Loading death animation package from: %s", path.c_str());
         CAnimManager::LoadAnimFile(path.c_str());
 
         g_deathBlock = CAnimManager::GetAnimationBlock("Death Anims");
@@ -143,7 +179,6 @@ namespace DeathAnimationRuntime
             return false;
         }
 
-        // Keep the IFP resident for the lifetime of the plugin.
         CAnimManager::AddAnimBlockRef(g_deathBlockIndex);
         logger->Info("Loaded and indexed all 183 death animations.");
         return true;
