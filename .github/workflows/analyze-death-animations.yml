@@ -1,6 +1,9 @@
 name: Analyze death animations archive
 
 on:
+  push:
+    paths:
+      - ".github/workflows/analyze-death-animations.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,9 +25,9 @@ jobs:
           mkdir extracted
           7z x source.rar -oextracted -y
           echo "===== ARCHIVE FILES ====="
-          find extracted -type f -printf '%p (%s bytes)\n' | sort
+          find extracted -type f -printf '%p (%s bytes)\\n' | sort
           echo "===== README / INSTALLATION / INI FILES ====="
-          find extracted -type f \( -iname '*.txt' -o -iname '*.ini' \) -print0 | sort -z | while IFS= read -r -d '' f; do
+          find extracted -type f \\( -iname '*.txt' -o -iname '*.ini' \\) -print0 | sort -z | while IFS= read -r -d '' f; do
             echo
             echo "----- $f -----"
             cat "$f"
