@@ -7,6 +7,8 @@ on:
       - ".github/workflows/inspect-ifp-compatibility.yml"
       - "tools/ifp_analyzer.py"
       - "tests/test_ifp_analyzer.py"
+      - "tools/audit_death_animations.py"
+      - "tests/test_death_animation_audit.py"
 
 permissions:
   contents: read
@@ -22,6 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full
+          python3 -m pip install --break-system-packages rwfury
 
       - name: Extract original archive
         run: |
@@ -41,6 +44,11 @@ jobs:
           mapfile -t IFP_FILES < <(find extracted -type f -iname '*.ifp' | sort)
           python3 tools/ifp_analyzer.py "${IFP_FILES[@]}"
 
+      - name: Audit original NPC animation package
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 tools/audit_death_animations.py "extracted/DeathAnimsMod/Death Anims.ifp"
+
       - name: Upload detailed ANP3 report
         uses: actions/upload-artifact@v4
         with:
@@ -48,4 +56,6 @@ jobs:
           path: |
             ifp-report.txt
             ifp-report.json
+            death-animation-audit.md
+            death-animation-audit.json
           if-no-files-found: error
