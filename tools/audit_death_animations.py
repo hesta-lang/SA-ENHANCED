@@ -32,6 +32,7 @@ def animation_group(name):
 def install_rw_fury_frame_list_fix():
     """Work around rwfury's frame-list skip offset for non-extension chunks."""
     from rwfury.dff_parts.read_scene import DffSceneReaderMixin
+    from rwfury.dff_parts.read_geometry import DffGeometryReaderMixin
     from rwfury.rwbinary import RW_STRUCT, RW_EXTENSION, RW_FRAME_NAME, RW_HANIM
 
     def parse_frame_list(self, reader, chunk_end):
@@ -72,8 +73,12 @@ def install_rw_fury_frame_list_fix():
             if reader.tell() < extension_end:
                 reader.seek(extension_end)
 
-    DffSceneReaderMixin._parse_frame_list = parse_frame_list
+    def skip_geometry_list(self, reader, chunk_end):
+        # The HAnim skeleton lives in the frame list; mesh data is irrelevant here.
+        reader.seek(chunk_end)
 
+    DffSceneReaderMixin._parse_frame_list = parse_frame_list
+    DffGeometryReaderMixin._parse_geometry_list = skip_geometry_list
 def build_audit(ifp_path, ped_dff_path=None):
     try:
         from rwfury import Dff, Ifp
