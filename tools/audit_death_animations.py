@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only audit of Death Anims ANP3 and optional pedestrian DFF HAnim IDs."""
 from __future__ import annotations
-import argparse, json
+import argparse, json, traceback
 from collections import defaultdict
 from pathlib import Path
 
@@ -122,7 +122,8 @@ def build_audit(ifp_path, ped_dff_path=None):
             dff_result.update(status="compared",path=ped_dff_path)
         except Exception as exc:
             dff_result.update(status="parse_error",path=ped_dff_path,
-                              error=f"{type(exc).__name__}: {exc}")
+                              error=f"{type(exc).__name__}: {exc}",
+                              traceback=traceback.format_exc())
     summary = {}
     for prefix in PREFIXES:
         entries = groups.get(prefix, [])
