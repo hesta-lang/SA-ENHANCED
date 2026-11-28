@@ -6,6 +6,11 @@ from collections import defaultdict
 from pathlib import Path
 
 PREFIXES = ("SF", "HF", "HB", "F", "H", "B", "R", "L")
+AUXILIARY_NUB_IDS = {303, 304, 305, 306, 307}
+
+def classify_hanim_id(bone_id):
+    return "auxiliary_nub" if bone_id in AUXILIARY_NUB_IDS else "regular_hierarchy"
+
 LABELS = {
  "F":"front-impact group (inferred from original script)",
  "HF":"heavy-front group (inferred from original script)",
@@ -54,14 +59,20 @@ def build_audit(ifp_path, ped_dff_path=None):
         groups[animation_group(name)].append({"name":name,"track_count":len(tracks),
           "duration_seconds":duration,"bone_ids":sorted({t["bone_id"] for t in tracks})})
     required = sorted(tags)
-    dff_result = {"status":"not_checked","path":None,"matched_ids":[],"missing_ids":[]}
+    dff_result = {"status":"not_checked","path":None,"matched_ids":[],"missing_ids":[],"matched_regular_ids":[],"missing_regular_ids":[],"missing_auxiliary_nub_ids":[]}
     if ped_dff_path:
         try:
             dff = Dff.from_file(ped_dff_path)
             for bone_id in required:
-                index = dff.get_hanim_bone_index(bone_id)
-                target = dff_result["matched_ids"] if index is not None else dff_result["missing_ids"]
-                target.append({"bone_id":bone_id,"skin_index":index})
+                node_index = dff.get_hanim_bone_index(bone_id)
+                item = {"bone_id":bone_id,"node_index":node_index,"classification":classify_hanim_id(bone_id)}
+                target = dff_result["matched_ids"] if node_index is not None else dff_result["missing_ids"]
+                target.append(item)
+                if classify_hanim_id(bone_id) == "regular_hierarchy":
+                    regular_target = dff_result["matched_regular_ids"] if node_index is not None else dff_result["missing_regular_ids"]
+                    regular_target.append(item)
+                elif node_index is None:
+                    dff_result["missing_auxiliary_nub_ids"].append(item)
             dff_result.update(status="compared",path=ped_dff_path)
         except Exception as exc:
             dff_result.update(status="parse_error",path=ped_dff_path,
@@ -92,9 +103,13 @@ def render_markdown(report):
     lines += ["","","## Pedestrian skeleton check",""]
     dff=report["ped_dff_comparison"]
     if dff["status"]=="compared":
-        lines.append(f"DFF `{dff['path']}`: {len(dff['matched_ids'])} IDs matched; {len(dff['missing_ids'])} missing.")
-        if dff["missing_ids"]:
-            lines.append("Missing IDs: "+", ".join(str(x["bone_id"]) for x in dff["missing_ids"]))
+        regular_total = len(dff["matched_regular_ids"]) + len(dff["missing_regular_ids"])
+        lines.append("DFF `" + dff["path"] + "`: " + str(len(dff["matched_regular_ids"])) + "/" + str(regular_total) + " regular hierarchy IDs matched.")
+        if dff["missing_regular_ids"]:
+            lines.append("Missing regular IDs: "+", ".join(str(x["bone_id"]) for x in dff["missing_regular_ids"]))
+        if dff["missing_auxiliary_nub_ids"]:
+            ids = ", ".join(str(x["bone_id"]) for x in dff["missing_auxiliary_nub_ids"])
+            lines.append("Auxiliary Nub/end-site IDs absent from this HAnim hierarchy: " + ids + ". Their absence alone does not establish incompatibility; runtime handling of tracks for absent nodes still needs validation.")
     elif dff["status"]=="parse_error":
         lines.append(f"**Parser error:** `{dff['error']}`. No skeleton compatibility conclusion can be drawn.")
     else:
