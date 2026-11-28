@@ -5,6 +5,7 @@ on:
     paths:
       - "aml/**"
       - ".github/workflows/build-aml-alpha.yml"
+      - "death-animations-ragdoll-style_1762368347_123178.rar"
 permissions:
   contents: read
 jobs:
@@ -15,26 +16,45 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: "platform-tools"
+      - name: Install archive tools
+        run: sudo apt-get update && sudo apt-get install -y p7zip-full
       - name: Install Android NDK
         run: sdkmanager --install "ndk;27.2.12479018"
+      - name: Extract selected 183-clip IFP
+        run: |
+          set -euo pipefail
+          7z x death-animations-ragdoll-style_1762368347_123178.rar -oextracted
+          test -s "extracted/DeathAnimsMod/Death Anims.ifp"
+          test "$(stat -c %s "extracted/DeathAnimsMod/Death Anims.ifp")" -eq 2467520
       - name: Fetch SDKs
         run: |
+          set -euo pipefail
           mkdir -p .build
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git .build/psdk
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .build/aml
           cp -R .build/aml/template_of_mod/mod .build/psdk/mod
-          cp aml/main.cpp .build/psdk/main.cpp
+          cp aml/main.cpp aml/death_animation_runtime.h .build/psdk/
           cp aml/Android.mk .build/psdk/Android.mk
           cp aml/Application.mk .build/psdk/Application.mk
       - name: Build ARMv7
         run: |
+          set -euo pipefail
           "/usr/local/lib/android/sdk/ndk/27.2.12479018/ndk-build" NDK_PROJECT_PATH="$GITHUB_WORKSPACE/.build/psdk" APP_BUILD_SCRIPT="$GITHUB_WORKSPACE/.build/psdk/Android.mk" NDK_APPLICATION_MK="$GITHUB_WORKSPACE/.build/psdk/Application.mk" NDK_LIBS_OUT="$GITHUB_WORKSPACE/dist" NDK_OUT="$GITHUB_WORKSPACE/.build/obj" -j2
-      - name: Verify output
+      - name: Package plugin and IFP
         run: |
+          set -euo pipefail
           test -f dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
+          mkdir -p dist/armeabi-v7a
+          cp "extracted/DeathAnimsMod/Death Anims.ifp" "dist/armeabi-v7a/Death Anims.ifp"
           readelf -h dist/armeabi-v7a/libSAEnhancedDeathAnimations.so | grep -E "Class:.*ELF32|Machine:.*ARM"
+          test -s "dist/armeabi-v7a/Death Anims.ifp"
+          cd dist/armeabi-v7a
+          zip -9 ../sa-enhanced-death-animations-0.1.0-alpha-armv7.zip libSAEnhancedDeathAnimations.so "Death Anims.ifp"
       - uses: actions/upload-artifact@v4
         with:
           name: sa-enhanced-death-animations-0.1.0-alpha-armv7
-          path: dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
+          path: |
+            dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
+            dist/armeabi-v7a/Death Anims.ifp
+            dist/sa-enhanced-death-animations-0.1.0-alpha-armv7.zip
           if-no-files-found: error
