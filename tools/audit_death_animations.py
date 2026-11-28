@@ -56,12 +56,16 @@ def build_audit(ifp_path, ped_dff_path=None):
     required = sorted(tags)
     dff_result = {"status":"not_checked","path":None,"matched_ids":[],"missing_ids":[]}
     if ped_dff_path:
-        dff = Dff.from_file(ped_dff_path)
-        for bone_id in required:
-            index = dff.get_hanim_bone_index(bone_id)
-            target = dff_result["matched_ids"] if index is not None else dff_result["missing_ids"]
-            target.append({"bone_id":bone_id,"skin_index":index})
-        dff_result.update(status="compared",path=ped_dff_path)
+        try:
+            dff = Dff.from_file(ped_dff_path)
+            for bone_id in required:
+                index = dff.get_hanim_bone_index(bone_id)
+                target = dff_result["matched_ids"] if index is not None else dff_result["missing_ids"]
+                target.append({"bone_id":bone_id,"skin_index":index})
+            dff_result.update(status="compared",path=ped_dff_path)
+        except Exception as exc:
+            dff_result.update(status="parse_error",path=ped_dff_path,
+                              error=f"{type(exc).__name__}: {exc}")
     summary = {}
     for prefix in PREFIXES:
         entries = groups.get(prefix, [])
@@ -91,6 +95,8 @@ def render_markdown(report):
         lines.append(f"DFF `{dff['path']}`: {len(dff['matched_ids'])} IDs matched; {len(dff['missing_ids'])} missing.")
         if dff["missing_ids"]:
             lines.append("Missing IDs: "+", ".join(str(x["bone_id"]) for x in dff["missing_ids"]))
+    elif dff["status"]=="parse_error":
+        lines.append(f"**Parser error:** `{dff['error']}`. No skeleton compatibility conclusion can be drawn.")
     else:
         lines.append("**Pending:** no vanilla ped.dff was provided. Required HAnim IDs and track names are in the JSON report.")
     lines += ["",f"rwfury validation issues: **{len(report['ifp_validation_issues'])}**","",f"> {report['scope_warning']}",""]
