@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Android NDK
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager"
+          SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/16.0/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "ndk;27.2.12479018"
@@ -29,7 +29,7 @@ jobs:
           cp aml/Application.mk .build/psdk/Application.mk
       - name: Build ARMv7
         run: |
-          "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" NDK_PROJECT_PATH="$GITHUB_WORKSPACE/.build/psdk" APP_BUILD_SCRIPT="$GITHUB_WORKSPACE/.build/psdk/Android.mk" NDK_APPLICATION_MK="$GITHUB_WORKSPACE/.build/psdk/Application.mk" NDK_LIBS_OUT="$GITHUB_WORKSPACE/dist" NDK_OUT="$GITHUB_WORKSPACE/.build/obj" -j2
+          "/usr/local/lib/android/sdk/ndk/27.2.12479018/ndk-build" NDK_PROJECT_PATH="$GITHUB_WORKSPACE/.build/psdk" APP_BUILD_SCRIPT="$GITHUB_WORKSPACE/.build/psdk/Android.mk" NDK_APPLICATION_MK="$GITHUB_WORKSPACE/.build/psdk/Application.mk" NDK_LIBS_OUT="$GITHUB_WORKSPACE/dist" NDK_OUT="$GITHUB_WORKSPACE/.build/obj" -j2
       - name: Verify output
         run: |
           test -f dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
