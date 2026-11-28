@@ -13,7 +13,7 @@ Target: GTA San Andreas Android 2.00, ARMv7 (armeabi-v7a), AML-only.
 
 ## Build output
 
-The GitHub Actions workflow packages both files side by side: libSAEnhancedDeathAnimations.so and Death Anims.ifp. Install both in the same AML mod directory. The runtime locates the IFP beside its loaded shared library.
+The GitHub Actions workflow packages both files side by side: libSAEnhancedDeathAnimations.so and Death Anims.ifp. Install both directly in AML's external mods directory: /sdcard/Android/data/com.rockstargames.gtasa/mods/. AML copies the .so into a private temporary directory when loading it, so the runtime must NOT use dladdr() to locate the IFP. It now checks AML's external mods path first, then its internal mods path and Android data files path, and verifies that the file can be opened and is non-empty before calling LoadAnimFile().
 
 ## Validation status
 
