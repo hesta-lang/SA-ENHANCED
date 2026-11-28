@@ -1,16 +1,22 @@
-# SA Enhanced Death Animations — AML port
+# SA Enhanced Death Animations — AML alpha
 
-Target: GTA San Andreas Android 2.00, ARMv7 (armeabi-v7a), AML.
+Target: GTA San Andreas Android 2.00, ARMv7 (armeabi-v7a), AML-only.
 
-This is the native AML port foundation. The first milestone is a loader/build probe, not yet an installable gameplay feature.
+## Phase 1 behavior
 
-Planned behavior:
-- Preserve all 183 clips from the original Death Anims.ifp.
-- Phase 1: replace death animations on NPC pedestrians, excluding CJ.
-- Phase 2: add CJ after separate compatibility tests.
-- Fall back to vanilla whenever a custom clip cannot be safely played.
-- No CLEO dependency.
+- Loads the original Death Anims.ifp package containing 183 named clips.
+- Replaces standard pedestrian death/KO animation requests with a random clip from the matching directional family: front, high-impact front, back, high-impact back, shot-front, head, left or right.
+- Only applies the replacement when ped health is zero or lower.
+- Excludes the player ped (CJ); CJ integration remains Phase 2.
+- Leaves non-death animations and missing/invalid replacement clips on the vanilla path.
+- Does not require CLEO.
 
-The static IFP/DFF audit confirms package structure and regular skeleton IDs on two common ped models. It does not prove Android runtime loading or playback. A speculative death hook could crash the game or conflict with mission tasks, so the runtime replacement will only be enabled after those interfaces are verified for the 32-bit Android 2.00 build.
+## Build output
 
-The CI bootstrap uses the Android SDK already present on the GitHub runner and installs the NDK directly; it deliberately avoids the setup-android action's obsolete default SDK package request.
+The GitHub Actions workflow packages both files side by side: libSAEnhancedDeathAnimations.so and Death Anims.ifp. Install both in the same AML mod directory. The runtime locates the IFP beside its loaded shared library.
+
+## Validation status
+
+The original IFP passed the static ANP3 parser: 183 animations, 4,471 bone tracks, 224,309 keyframes, and no trailing bytes. Two common ped DFF skeleton audits matched all 32 regular hierarchy IDs; five absent IDs were auxiliary Nub/end-site bones.
+
+This is still an alpha implementation. A successful ARMv7 compile proves the native code builds, not that the target Android 2.00 binary loads the IFP or plays every clip correctly. Test in a clean game session first. If the IFP fails to load or a requested clip is unavailable, the runtime logs the failure and retains vanilla behavior for that animation. Do not merge into the main branch until in-game testing confirms stability.
