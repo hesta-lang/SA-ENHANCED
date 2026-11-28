@@ -9,6 +9,8 @@ on:
       - "tests/test_ifp_analyzer.py"
       - "tools/audit_death_animations.py"
       - "tests/test_death_animation_audit.py"
+      - "wmybar.dff"
+      - "bmycr.dff"
 
 permissions:
   contents: read
@@ -47,7 +49,8 @@ jobs:
       - name: Audit original NPC animation package
         run: |
           python3 -m unittest discover -s tests -v
-          python3 tools/audit_death_animations.py "extracted/DeathAnimsMod/Death Anims.ifp"
+          python3 tools/audit_death_animations.py "extracted/DeathAnimsMod/Death Anims.ifp" --ped-dff wmybar.dff --json death-animation-audit-wmybar.json --markdown death-animation-audit-wmybar.md
+          python3 tools/audit_death_animations.py "extracted/DeathAnimsMod/Death Anims.ifp" --ped-dff bmycr.dff --json death-animation-audit-bmycr.json --markdown death-animation-audit-bmycr.md
 
       - name: Upload detailed ANP3 report
         uses: actions/upload-artifact@v4
@@ -56,6 +59,8 @@ jobs:
           path: |
             ifp-report.txt
             ifp-report.json
-            death-animation-audit.md
-            death-animation-audit.json
+            death-animation-audit-wmybar.md
+            death-animation-audit-wmybar.json
+            death-animation-audit-bmycr.md
+            death-animation-audit-bmycr.json
           if-no-files-found: error
