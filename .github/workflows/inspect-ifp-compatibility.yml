@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - ".github/workflows/inspect-ifp-compatibility.yml"
+      - "tools/ifp_analyzer.py"
+      - "tests/test_ifp_analyzer.py"
 
 permissions:
   contents: read
@@ -25,88 +27,24 @@ jobs:
         run: |
           set -euo pipefail
           7z x death-animations-ragdoll-style_1762368347_123178.rar -oextracted
-          find extracted -type f -iname '*.ifp' -print
+          mapfile -t IFP_FILES < <(find extracted -type f -iname '*.ifp' | sort)
+          test "${#IFP_FILES[@]}" -eq 3
+          printf 'Found %s IFP variants\n' "${#IFP_FILES[@]}"
 
-      - name: Inspect IFP binary structures
+      - name: Test ANP3 parser
         run: |
-          python3 <<'PY'
-          from pathlib import Path
-          import hashlib, json, re, struct
+          python3 -m unittest discover -s tests -v
 
-          files = sorted(Path("extracted").rglob("*.ifp"))
-          if not files:
-              raise SystemExit("No IFP files found")
+      - name: Parse animation, bone and frame structures
+        run: |
+          set -euo pipefail
+          mapfile -t IFP_FILES < <(find extracted -type f -iname '*.ifp' | sort)
+          python3 tools/ifp_analyzer.py "${IFP_FILES[@]}"
 
-          def printable_strings(data):
-              found = []
-              for m in re.finditer(rb"[\x20-\x7e]{4,}", data):
-                  value = m.group().decode("ascii", "replace")
-                  if value not in found:
-                      found.append(value)
-              return found
-
-          def chunk_candidates(data):
-              rows = []
-              for off in range(0, max(0, len(data) - 8)):
-                  ident = data[off:off+4]
-                  if not all(32 <= c <= 126 for c in ident):
-                      continue
-                  size = struct.unpack(">I", data[off+4:off+8])[0]
-                  if 0 < size <= len(data) - off - 8:
-                      rows.append({
-                          "offset": off,
-                          "id": ident.decode("ascii", "replace"),
-                          "size": size,
-                          "end": off + 8 + size
-                      })
-              return rows
-
-          report = {
-              "scope": "Static binary inspection only; does not prove Android runtime compatibility.",
-              "files": []
-          }
-
-          for path in files:
-              data = path.read_bytes()
-              strings = printable_strings(data)
-              chunks = chunk_candidates(data)
-              header = data[:32]
-              report["files"].append({
-                  "path": str(path),
-                  "bytes": len(data),
-                  "sha256": hashlib.sha256(data).hexdigest(),
-                  "header_hex": header.hex(" "),
-                  "header_ascii": "".join(chr(c) if 32 <= c < 127 else "." for c in header),
-                  "known_markers": {
-                      marker.decode(): data.count(marker)
-                      for marker in (b"ANPK", b"INFO", b"DGAN", b"CPAN", b"ANIM", b"KR00", b"KRT0")
-                  },
-                  "printable_strings": strings[:250],
-                  "chunk_candidates_first_200": chunks[:200],
-                  "chunk_candidate_count": len(chunks)
-              })
-
-          Path("ifp-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-          with open("ifp-report.txt", "w", encoding="utf-8") as out:
-              out.write("IFP STATIC INSPECTION REPORT\n")
-              out.write(report["scope"] + "\n\n")
-              for item in report["files"]:
-                  out.write(f"FILE: {item['path']}\n")
-                  out.write(f"SIZE: {item['bytes']} bytes\nSHA256: {item['sha256']}\n")
-                  out.write(f"HEADER: {item['header_hex']}\n")
-                  out.write(f"MARKERS: {item['known_markers']}\n")
-                  out.write(f"CHUNK CANDIDATES: {item['chunk_candidate_count']}\n")
-                  out.write("STRINGS:\n")
-                  for value in item["printable_strings"][:100]:
-                      out.write(f"  {value}\n")
-                  out.write("\n")
-          print(Path("ifp-report.txt").read_text(encoding="utf-8"))
-          PY
-
-      - name: Upload inspection report
+      - name: Upload detailed ANP3 report
         uses: actions/upload-artifact@v4
         with:
-          name: death-animation-ifp-static-report
+          name: death-animation-anp3-analysis
           path: |
             ifp-report.txt
             ifp-report.json
