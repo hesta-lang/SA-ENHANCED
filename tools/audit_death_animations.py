@@ -29,6 +29,51 @@ def animation_group(name):
             return prefix
     return "OTHER"
 
+def install_rw_fury_frame_list_fix():
+    """Work around rwfury's frame-list skip offset for non-extension chunks."""
+    from rwfury.dff_parts.read_scene import DffSceneReaderMixin
+    from rwfury.rwbinary import RW_STRUCT, RW_EXTENSION, RW_FRAME_NAME, RW_HANIM
+
+    def parse_frame_list(self, reader, chunk_end):
+        struct_header = reader.read_chunk_header()
+        if struct_header.id != RW_STRUCT:
+            raise ValueError("DFF frame list does not begin with a STRUCT chunk")
+        struct_end = self._bounded_chunk_end(reader, struct_header.size, chunk_end)
+        frame_count = reader.read_u32()
+        frame_data_end = reader.tell() + frame_count * 56
+        if frame_data_end > struct_end:
+            raise ValueError("DFF frame list structure is shorter than its declared frame count")
+        import struct
+        from rwfury.dff_parts.models import DffFrame
+        for _ in range(frame_count):
+            rotation = struct.unpack("<9f", reader.read_bytes(36))
+            position = struct.unpack("<3f", reader.read_bytes(12))
+            parent = reader.read_i32()
+            reader.read_u32()
+            self.frames.append(DffFrame(rotation_matrix=rotation, position=position, parent=parent))
+        if reader.tell() < struct_end:
+            reader.seek(struct_end)
+        for frame_index in range(frame_count):
+            if not self._can_read_chunk_header(reader, chunk_end):
+                break
+            extension = reader.read_chunk_header()
+            extension_end = self._bounded_chunk_end(reader, extension.size, chunk_end)
+            if extension.id != RW_EXTENSION:
+                reader.seek(extension_end)
+                continue
+            while self._can_read_chunk_header(reader, extension_end):
+                plugin = reader.read_chunk_header()
+                plugin_end = self._bounded_chunk_end(reader, plugin.size, extension_end)
+                if plugin.id == RW_FRAME_NAME and plugin.size > 0:
+                    self.frames[frame_index].name = reader.read_string(plugin.size)
+                elif plugin.id == RW_HANIM:
+                    self.frames[frame_index].hanim = self._parse_hanim(reader, plugin_end)
+                reader.seek(plugin_end)
+            if reader.tell() < extension_end:
+                reader.seek(extension_end)
+
+    DffSceneReaderMixin._parse_frame_list = parse_frame_list
+
 def build_audit(ifp_path, ped_dff_path=None):
     try:
         from rwfury import Dff, Ifp
@@ -62,6 +107,7 @@ def build_audit(ifp_path, ped_dff_path=None):
     dff_result = {"status":"not_checked","path":None,"matched_ids":[],"missing_ids":[],"matched_regular_ids":[],"missing_regular_ids":[],"missing_auxiliary_nub_ids":[]}
     if ped_dff_path:
         try:
+            install_rw_fury_frame_list_fix()
             dff = Dff.from_file(ped_dff_path)
             for bone_id in required:
                 node_index = dff.get_hanim_bone_index(bone_id)
