@@ -1,0 +1,37 @@
+name: Build AML Death Animations (Alpha)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "aml/**"
+      - ".github/workflows/build-aml-alpha.yml"
+permissions:
+  contents: read
+jobs:
+  build-armv7:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Fetch SDKs
+        run: |
+          git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git .build/psdk
+          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .build/aml
+          cp -R .build/aml/template_of_mod/mod .build/psdk/mod
+          cp aml/main.cpp .build/psdk/main.cpp
+          cp aml/Android.mk .build/psdk/Android.mk
+          cp aml/Application.mk .build/psdk/Application.mk
+      - name: Build ARMv7
+        run: |
+          "$ANDROID_SDK_ROOT/ndk/27.2.12479018/ndk-build" NDK_PROJECT_PATH="$GITHUB_WORKSPACE/.build/psdk" APP_BUILD_SCRIPT="$GITHUB_WORKSPACE/.build/psdk/Android.mk" NDK_APPLICATION_MK="$GITHUB_WORKSPACE/.build/psdk/Application.mk" NDK_LIBS_OUT="$GITHUB_WORKSPACE/dist" NDK_OUT="$GITHUB_WORKSPACE/.build/obj" -j2
+      - name: Verify output
+        run: |
+          test -f dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
+          readelf -h dist/armeabi-v7a/libSAEnhancedDeathAnimations.so | grep -E "Class:.*ELF32|Machine:.*ARM"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sa-enhanced-death-animations-0.1.0-alpha-armv7
+          path: dist/armeabi-v7a/libSAEnhancedDeathAnimations.so
+          if-no-files-found: error
